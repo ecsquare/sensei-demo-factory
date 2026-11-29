@@ -18,6 +18,14 @@ def save():
     os.replace(tmp, DB)  # atomic swap so a crash never leaves half a file
 
 
+def purge_expired():
+    """Drop expired links so links.json stops growing forever."""
+    now = time.time()
+    for code in [c for c, l in LINKS.items() if isinstance(l, dict) and l["expires"] and l["expires"] < now]:
+        del LINKS[code]
+    save()
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = self.rfile.read(int(self.headers["Content-Length"])).decode().strip()
@@ -47,4 +55,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    purge_expired()
     HTTPServer(("", 8000), Handler).serve_forever()
