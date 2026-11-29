@@ -21,6 +21,9 @@ def save():
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = self.rfile.read(int(self.headers["Content-Length"])).decode().strip()
+        if urlparse(url).scheme not in ("http", "https") or len(url) > 2048:
+            self.send_error(400, "only http(s) URLs up to 2048 chars")
+            return
         ttl = parse_qs(urlparse(self.path).query).get("ttl", [None])[0]
         expires = time.time() + min(int(ttl), MAX_TTL) if ttl else None
         code = secrets.token_urlsafe(4)
@@ -32,6 +35,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         link = LINKS.get(self.path.lstrip("/"))
+        if isinstance(link, str):  # entries saved before expiry existed
+            link = {"url": link, "expires": None}
         if not link or (link["expires"] and link["expires"] < time.time()):
             self.send_error(404)
             return
