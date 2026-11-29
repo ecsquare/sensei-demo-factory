@@ -1,8 +1,18 @@
 """Minimal URL shortener: POST a URL, GET the code to be redirected."""
+import json
+import os
 import secrets
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-LINKS = {}
+DB = os.environ.get("SHORTENER_DB", "links.json")
+LINKS = json.load(open(DB)) if os.path.exists(DB) else {}
+
+
+def save():
+    tmp = DB + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(LINKS, f)
+    os.replace(tmp, DB)  # atomic swap so a crash never leaves half a file
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -10,6 +20,7 @@ class Handler(BaseHTTPRequestHandler):
         url = self.rfile.read(int(self.headers["Content-Length"])).decode().strip()
         code = secrets.token_urlsafe(4)
         LINKS[code] = url
+        save()
         self.send_response(201)
         self.end_headers()
         self.wfile.write(code.encode())
